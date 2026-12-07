@@ -1,0 +1,40 @@
+{
+ "builds": {
+  "x3": {
+   "app": {
+    "sha256": "878a30f23dee06f8a971f2f1eb77c991a117adcabbf49fb9f207117c5d7973f3",
+    "size": 6145520
+   },
+   "factory": {
+    "file": "firmware/x3/2026.12.07-c5f04f4/meshfu-pocket-x3-2026.12.07-c5f04f4.factory.bin",
+    "sha256": "ed6c48ca133dc6090fd7f55a3821515e6baab28031ddf4db09e7b5074aa7bf79",
+    "size": 6211056
+   },
+   "partitionTable": "047979a49785c2705c45b70a37c22108bdd8b549634ecf2c9ad7e1c9e57ec54b",
+   "reports": {
+    "built": "Dec  6 2026 14:51:47",
+    "project": "xteink-x3",
+    "version": "2.0.0-12-gf4892a2f-dirty"
+   },
+   "version": "2026.12.07-c5f04f4"
+  },
+  "x4pro": {
+   "app": {
+    "sha256": "ced02abb623d3d7c0e22368a6d1c20e4b03dc920f7ff66db0c5f201cbcc83295",
+    "size": 5561152
+   },
+   "factory": {
+    "file": "firmware/x4pro/2026.12.07-b8cfc18/meshfu-pocket-x4pro-2026.12.07-b8cfc18.factory.bin",
+    "sha256": "b0a9d836091b22b7239877375d9d1aa3ed0d53198b963cf757f49aac499be897",
+    "size": 5626688
+   },
+   "partitionTable": "047979a49785c2705c45b70a37c22108bdd8b549634ecf2c9ad7e1c9e57ec54b",
+   "reports": {
+    "built": "Jul 20 2026 10:51:03",
+    "project": "arduino-lib-builder",
+    "version": "ee57070"
+   },
+   "version": "2026.12.07-b8cfc18"
+  }
+ }
+}

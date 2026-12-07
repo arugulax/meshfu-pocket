@@ -7,6 +7,7 @@ import { md5 } from "./md5.js";
 const $ = (id) => document.getElementById(id);
 const PT_OFFSET = 0x8000, PT_SIZE = 0xc00, OTADATA = 0xe000, OTADATA_SIZE = 0x2000, APP0 = 0x10000;
 const ESPRESSIF_VID = 0x303a;
+const SCAN = 0x20000;                                 // how much of each installed program is read to find its build
 
 let devices = {}, builds = {}, model = null, port = null, state = null, busy = false;
 
@@ -58,21 +59,26 @@ async function readInstalled(loader) {
   const apps = [];
   for (const p of parts.filter((p) => p.type === 0)) {
     const head = parseAppHeader(await loader.readFlash(p.offset, 0x120));
-    if (head) apps.push({ label: p.label, offset: p.offset, size: p.size, ...head });
+    if (!head) continue;
+    // CrossPoint and MeshFu Pocket builds keep their version near the start of the program, with the model they
+    // were built for as a suffix ("2.0.0-x4pro"); the ESP32-C3 build for the X3 and X4 has no suffix
+    const start = new TextDecoder("latin1").decode(await loader.readFlash(p.offset, Math.min(SCAN, p.size)));
+    const crosspoint = /CrossPoint/.test(start);
+    const m = start.match(/\b\d+\.\d+\.\d+-(x4pro|x4c|metalio_eink4|papermono|eego_a4|picco|sticky|slim)\b/);
+    apps.push({ label: p.label, offset: p.offset, size: p.size, ...head, crosspoint, buildTag: m ? "-" + m[1] : "" });
   }
   return { parts, tableHash, apps };
 }
 
 // A CrossPoint or MeshFu Pocket build names its model in its version, e.g. "2.0.0-x4pro".
 function tagsIn(apps) {
-  const all = Object.values(devices).flatMap((d) => [...d.buildTags, ...d.otherTags]);
-  return [...new Set(apps.flatMap((a) => all.filter((t) => a.version.toLowerCase().includes(t))))];
+  return [...new Set(apps.map((a) => a.buildTag).filter(Boolean))];
 }
 
 function judge(dev, info, installed) {
   // returns { verdict: "ok" | "bad" | "unsure", why, facts }
   const facts = [["Chip", info.chip], ["Flash", info.flash], ["Partition table", installed.tableHash ? installed.tableHash.slice(0, 16) + "…" : "none"]];
-  for (const a of installed.apps) facts.push([`Program in ${a.label}`, `${a.project || "?"} ${a.version || ""} (${a.date})`]);
+  for (const a of installed.apps) facts.push([`Program in ${a.label}`, a.crosspoint ? `CrossPoint or MeshFu Pocket${a.buildTag ? " (" + a.buildTag.slice(1) + " build)" : ""}` : `${a.project || "?"} ${a.version || ""} (${a.date})`]);
   if (!installed.apps.length) facts.push(["Program", "none found"]);
   if (!info.chip.startsWith(dev.chip)) {
     return { verdict: "bad", facts, why: `This reader has an ${info.chip} chip; the ${dev.name} has an ${dev.chip}. ` +
@@ -90,6 +96,9 @@ function judge(dev, info, installed) {
   }
   if (tags.some((t) => dev.buildTags.includes(t))) {
     return { verdict: "ok", facts, why: `Identified: it runs a build for the ${dev.name}.` };
+  }
+  if (dev.untaggedCrossPoint && installed.apps.some((a) => a.crosspoint && !a.buildTag)) {
+    return { verdict: "ok", facts, why: `Identified: it runs the CrossPoint build for ${dev.untaggedCrossPoint}, which this firmware replaces.` };
   }
   if (dev.stockPartitionTables.includes(installed.tableHash)) {
     return { verdict: "ok", facts, why: `Identified: its flash layout is the ${dev.name}'s stock firmware layout.` };
@@ -195,7 +204,9 @@ async function write(kind) {
     files.push({ data: await fetchChecked(b.factory.file, b.factory.sha256), address: 0 });
   } else {
     if (!sameLayout()) throw new Error("update is only for a reader that already runs this layout; use Install");
-    files.push({ data: await fetchChecked(b.app.file, b.app.sha256), address: APP0 });
+    const app = b.app.file ? await fetchChecked(b.app.file, b.app.sha256) : (await fetchChecked(b.factory.file, b.factory.sha256)).slice(APP0, APP0 + b.app.size);
+    if (!b.app.file && (await sha256(app)) !== b.app.sha256) throw new Error("the program inside the full image is not the published one; nothing was written");
+    files.push({ data: app, address: APP0 });
     // blank boot data: the reader starts the program just written, not an older copy in the other slot
     files.push({ data: new Uint8Array(OTADATA_SIZE).fill(0xff), address: OTADATA });
   }

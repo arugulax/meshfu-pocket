@@ -4,8 +4,8 @@
     python3 flasher/tools/add_build.py <device> <pio build folder> <version>
     e.g.  python3 flasher/tools/add_build.py x4pro .pio/build/x4pro 2026.12.07-3e276c4
 
-Copies firmware.factory.bin (full image, written at 0x0) and firmware.bin (the program, written at
-0x10000) into flasher/firmware/<device>/<version>/, and records in flasher/builds.json their sha256
+Copies firmware.factory.bin (the full image, written at 0x0 by Install) into flasher/firmware/<device>/<version>/;
+Update writes the program part of it (from 0x10000 on), checked against firmware.bin's sha256. It records in flasher/builds.json their sha256
 (the page refuses a download that differs), the sha256 of the partition table (Update is offered
 only to a reader that already has that layout) and the version the program reports.
 """
@@ -57,9 +57,8 @@ def main():
     out = os.path.join(FLASHER, "firmware", device, version)
     os.makedirs(out, exist_ok=True)
     names = {"factory": "meshfu-pocket-%s-%s.factory.bin" % (device, version), "app": "meshfu-pocket-%s-%s.bin" % (device, version)}
-    for kind, data in (("factory", factory), ("app", app)):
-        with open(os.path.join(out, names[kind]), "wb") as f:
-            f.write(data)
+    with open(os.path.join(out, names["factory"]), "wb") as f:      # the program is the full image from 0x10000 on
+        f.write(factory)
     path = os.path.join(FLASHER, "builds.json")
     try:
         builds = json.load(open(path))
@@ -68,7 +67,7 @@ def main():
     builds["builds"][device] = {
         "version": version,
         "factory": {"file": "firmware/%s/%s/%s" % (device, version, names["factory"]), "sha256": sha(factory), "size": len(factory)},
-        "app": {"file": "firmware/%s/%s/%s" % (device, version, names["app"]), "sha256": sha(app), "size": len(app)},
+        "app": {"sha256": sha(app), "size": len(app)},
         "partitionTable": table_hash(factory),
         "reports": desc,
     }
